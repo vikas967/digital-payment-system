@@ -1,0 +1,163 @@
+<!doctype html>
+<html>
+<head>
+  <meta charset="utf-8"/>
+  <title>Transaction History</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1"/>
+  <style>
+    body{font-family:system-ui,Arial;background:#f5f7fb;margin:0;padding:24px}
+    header{display:flex;justify-content:space-between;align-items:center;margin-bottom:12px}
+    .card{background:#fff;padding:16px;border-radius:12px;box-shadow:0 6px 18px rgba(0,0,0,.06);}
+    table{width:100%;border-collapse:collapse}
+    th,td{padding:10px;border-bottom:1px solid #eee;text-align:left;font-size:14px}
+    tr:hover{background:#fafafa;cursor:pointer}
+    button{background:#111;color:#fff;border:none;border-radius:8px;padding:10px 14px;cursor:pointer}
+    .muted{color:#666}
+    .mono{font-family:ui-monospace,Menlo,Consolas,monospace}
+    .toolbar{display:flex;gap:8px;flex-wrap:wrap;margin:12px 0}
+    .toolbar input, .toolbar select{padding:8px 10px;border:1px solid #ddd;border-radius:8px}
+    .center{display:flex;align-items:center;justify-content:center;padding:24px;color:#666}
+  </style>
+</head>
+<body>
+  <header>
+    <div>
+      <div style="font-weight:700">Transaction History</div>
+      <div class="muted">Latest first</div>
+    </div>
+    <div style="display:flex;gap:8px">
+      <button onclick="location.href='/dashboard.html'">Back to Dashboard</button>
+      <button onclick="logout()">Logout</button>
+    </div>
+  </header>
+
+  <div class="card">
+    <div class="toolbar">
+      <select id="type">
+        <option value="all">All</option>
+        <option value="sent">Sent</option>
+        <option value="received">Received</option>
+      </select>
+      <input id="q" placeholder="Search phone or ref…"/>
+      <button onclick="applyFilters()">Apply</button>
+      <button onclick="resetFilters()">Reset</button>
+    </div>
+
+    <div id="state" class="center">Loading…</div>
+
+    <table id="tbl" style="display:none">
+      <thead>
+        <tr>
+          <th>Date/Time</th>
+          <th>Reference</th>
+          <th>From</th>
+          <th>To</th>
+          <th>Amount (₹)</th>
+          <th>Status</th>
+        </tr>
+      </thead>
+      <tbody></tbody>
+    </table>
+  </div>
+
+<script>
+const API = '/api';
+const token = localStorage.getItem('token');
+if(!token) location.href = '/';
+
+let allItems = [];
+let mePhone = '';
+
+function logout(){
+  localStorage.removeItem('token');
+  localStorage.removeItem('user');
+  location.href = '/';
+}
+
+function row(rec){
+  const tr = document.createElement('tr');
+  tr.innerHTML = `
+    <td>${new Date(rec.createdAt).toLocaleString()}</td>
+    <td class="mono">${rec.ref}</td>
+    <td>${rec.from.name} (${rec.from.phone})</td>
+    <td>${rec.to.name} (${rec.to.phone})</td>
+    <td>${Number(rec.amount).toFixed(2)}</td>
+    <td>${rec.status}</td>
+  `;
+  tr.onclick = () => {
+    localStorage.setItem('lastReceipt', JSON.stringify(rec));
+    location.href = '/receipt.html';
+  };
+  return tr;
+}
+
+function render(items){
+  const state = document.getElementById('state');
+  const tbl = document.getElementById('tbl');
+  const tb = tbl.querySelector('tbody');
+  tb.innerHTML = '';
+  if(items.length === 0){
+    tbl.style.display = 'none';
+    state.style.display = 'flex';
+    state.textContent = 'No transactions yet.';
+  } else {
+    items.forEach(item => tb.appendChild(row(item)));
+    state.style.display = 'none';
+    tbl.style.display = '';
+  }
+}
+
+function applyFilters(){
+  const type = document.getElementById('type').value;
+  const q = (document.getElementById('q').value || '').trim().toLowerCase();
+
+  let filtered = allItems.slice();
+  if(type === 'sent'){
+    filtered = filtered.filter(x => x.from.phone === mePhone);
+  } else if(type === 'received'){
+    filtered = filtered.filter(x => x.to.phone === mePhone);
+  }
+
+  if(q){
+    filtered = filtered.filter(x =>
+      (x.ref && x.ref.toLowerCase().includes(q)) ||
+      (x.from.phone && x.from.phone.includes(q)) ||
+      (x.to.phone && x.to.phone.includes(q))
+    );
+  }
+
+  render(filtered);
+}
+
+function resetFilters(){
+  document.getElementById('type').value = 'all';
+  document.getElementById('q').value = '';
+  render(allItems);
+}
+
+async function fetchMe(){
+  const res = await fetch(API + '/me', { headers: { Authorization: 'Bearer ' + token }});
+  if(res.status === 401){ logout(); return; }
+  const data = await res.json();
+  mePhone = data.phone;
+}
+
+async function load(){
+  const state = document.getElementById('state');
+  state.textContent = 'Loading…';
+  try {
+    await fetchMe();
+    const res = await fetch(API + '/txns?limit=200', { headers: { Authorization: 'Bearer ' + token }});
+    if(res.status === 401){ logout(); return; }
+    const data = await res.json();
+    if(!res.ok) throw new Error(data.error || 'Failed to load');
+    allItems = data.items || [];
+    render(allItems);
+  } catch (e) {
+    state.textContent = e.message || 'Error loading transactions';
+  }
+}
+load();
+</script>
+</body>
+</html>

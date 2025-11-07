@@ -1,0 +1,79 @@
+<!doctype html>
+<html>
+<head>
+  <meta charset="utf-8"/>
+  <title>Simple UPI Pay — Dashboard</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1"/>
+  <style>
+    body{font-family:system-ui,Arial;background:#f8fafc;margin:0;padding:24px}
+    header{display:flex;gap:12px;align-items:center;justify-content:space-between}
+    .card{background:#fff;padding:16px;border-radius:12px;box-shadow:0 6px 18px rgba(0,0,0,.06);max-width:560px;margin-top:16px}
+    input,button{width:100%;padding:10px;margin:8px 0;border-radius:8px;border:1px solid #ddd}
+    button{background:#111;color:#fff;border:none;cursor:pointer}
+    .row{display:flex;gap:12px}
+    .muted{color:#666}
+    .pill{background:#111;color:#fff;padding:6px 10px;border-radius:999px}
+  </style>
+</head>
+<body>
+  <header>
+    <div>
+      <div class="muted">Logged in as</div>
+      <div id="userName" style="font-weight:600"></div>
+    </div>
+    <div><span id="balance" class="pill"></span></div>
+    <div style="display:flex; gap:8px; max-width:320px;">
+      <button onclick="location.href='/history.html'">View History</button>
+      <button onclick="logout()">Logout</button>
+    </div>
+  </header>
+
+  <div class="card">
+    <h3>Make Payment</h3>
+    <input id="toPhone" placeholder="Recipient phone (10 digits)" maxlength="10"/>
+    <div class="row">
+      <input id="amount" placeholder="Amount (₹)" type="number" min="1" step="1"/>
+      <input id="upiPin" placeholder="UPI PIN" type="password" maxlength="6"/>
+    </div>
+    <button onclick="pay()">Pay</button>
+  </div>
+
+<script>
+const API = '/api';
+const token = localStorage.getItem('token');
+if(!token) location.href = '/';
+const user = JSON.parse(localStorage.getItem('user') || '{}');
+document.getElementById('userName').innerText = user.name + ' (' + user.phone + ')';
+async function refreshMe(){
+  const res = await fetch(API + '/me', { headers: { Authorization: 'Bearer ' + token }});
+  const data = await res.json();
+  if(res.ok){
+    document.getElementById('balance').innerText = 'Balance: ₹' + data.balance.toFixed(2);
+  }
+}
+refreshMe();
+async function pay(){
+  const body = {
+    toPhone: document.getElementById('toPhone').value,
+    amount: document.getElementById('amount').value,
+    upiPin: document.getElementById('upiPin').value
+  };
+  const res = await fetch(API + '/pay', {
+    method:'POST',
+    headers: { 'Content-Type':'application/json', Authorization: 'Bearer ' + token },
+    body: JSON.stringify(body)
+  });
+  const data = await res.json();
+  if(!res.ok){ alert(data.error || 'Payment failed'); return; }
+  const r = data.receipt;
+  localStorage.setItem('lastReceipt', JSON.stringify(r));
+  location.href = '/receipt.html';
+}
+function logout(){
+  localStorage.removeItem('token');
+  localStorage.removeItem('user');
+  location.href = '/';
+}
+</script>
+</body>
+</html>

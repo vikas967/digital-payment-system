@@ -1,0 +1,84 @@
+<!doctype html>
+<html>
+<head>
+  <meta charset="utf-8"/>
+  <title>Simple UPI Pay — Login/Register</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1"/>
+  <style>
+    body{font-family:system-ui,Arial;background:#f6f7fb;margin:0;display:flex;align-items:center;justify-content:center;height:100vh;}
+    .card{background:#fff;padding:24px;border-radius:12px;box-shadow:0 10px 30px rgba(0,0,0,.08);width:360px}
+    input,button{width:100%;padding:10px;margin:8px 0;border-radius:8px;border:1px solid #ddd}
+    button{background:#111;color:#fff;border:none;cursor:pointer}
+    .toggle{background:#eee;border-radius:10px;display:flex}
+    .toggle button{flex:1;background:transparent;color:#333;border:none}
+    .toggle button.active{background:#111;color:#fff}
+    .muted{color:#666;font-size:12px;margin-top:8px}
+  </style>
+</head>
+<body>
+  <div class="card">
+    <h2 id="modeTitle">Login</h2>
+    <div class="toggle">
+      <button id="loginTab" class="active">Login</button>
+      <button id="registerTab">Register</button>
+    </div>
+    <div id="registerFields" style="display:none">
+      <input id="name" placeholder="Full name"/>
+      <input id="rphone" placeholder="Phone (10 digits)" maxlength="10"/>
+      <input id="rpass" placeholder="Password" type="password"/>
+      <input id="pin" placeholder="UPI PIN (4-6 digits)" maxlength="6" type="password"/>
+      <button onclick="register()">Create account</button>
+    </div>
+    <div id="loginFields">
+      <input id="lphone" placeholder="Phone" maxlength="10"/>
+      <input id="lpass" placeholder="Password" type="password"/>
+      <button onclick="login()">Login</button>
+    </div>
+    <div class="muted">Demo only — does not move real money.</div>
+  </div>
+
+<script>
+const API = '/api';
+document.getElementById('loginTab').onclick = () => {
+  document.getElementById('modeTitle').innerText = 'Login';
+  document.getElementById('loginTab').classList.add('active');
+  document.getElementById('registerTab').classList.remove('active');
+  document.getElementById('loginFields').style.display='block';
+  document.getElementById('registerFields').style.display='none';
+};
+document.getElementById('registerTab').onclick = () => {
+  document.getElementById('modeTitle').innerText = 'Register';
+  document.getElementById('registerTab').classList.add('active');
+  document.getElementById('loginTab').classList.remove('active');
+  document.getElementById('loginFields').style.display='none';
+  document.getElementById('registerFields').style.display='block';
+};
+function saveAuth(token, user){
+  localStorage.setItem('token', token);
+  localStorage.setItem('user', JSON.stringify(user));
+  location.href = '/dashboard.html';
+}
+async function register(){
+  const body = {
+    name: document.getElementById('name').value,
+    phone: document.getElementById('rphone').value,
+    password: document.getElementById('rpass').value,
+    upiPin: document.getElementById('pin').value
+  };
+  const res = await fetch(API + '/auth/register', {method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify(body)});
+  const data = await res.json();
+  if(!res.ok) return alert(data.error || 'Failed');
+  saveAuth(data.token, data.user);
+}
+async function login(){
+  const res = await fetch(API + '/auth/login', {
+    method:'POST', headers:{'Content-Type':'application/json'},
+    body: JSON.stringify({ phone: document.getElementById('lphone').value, password: document.getElementById('lpass').value })
+  });
+  const data = await res.json();
+  if(!res.ok) return alert(data.error || 'Failed');
+  saveAuth(data.token, data.user);
+}
+</script>
+</body>
+</html>
